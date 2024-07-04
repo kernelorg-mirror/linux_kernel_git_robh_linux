@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/pinctrl/alif,ensemble-pinctrl.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Alif Ensemble (e5/e7) Pin Controller
+
+maintainers:
+  - Harith George <harith.g@alifsemi.com>
+
+description:
+  The Alif ensemble (e5/e7) pin controller is used to control SoC pins.
+
+properties:
+  compatible:
+    const: alif,ensemble-pinctrl
+
+  reg:
+    maxItems: 1
+
+# PIN CONFIGURATION NODES
+patternProperties:
+  'grp$':
+    type: object
+    allOf:
+      - $ref: /schemas/pinctrl/pincfg-node.yaml
+      - $ref: /schemas/pinctrl/pinmux-node.yaml
+    additionalProperties: false
+
+    properties:
+      pinmux:
+        description:
+          Integer array, represents gpio pin number and mux setting.
+          Supported pin number and mux varies for different SoCs, and are
+          defined as macros in dt-bindings/pinctrl/mediatek,mt8188-pinfunc.h
+          directly, for this SoC.
+
+      drive-strength:
+        enum: [2, 4, 8, 12]
+
+      drive-push-pull:
+        type: boolean
+
+      bias-pull-down:
+        type: boolean
+
+      bias-pull-up:
+        type: boolean
+
+      slew-rate:
+        maximum: 1
+
+      bias-bus-hold: true
+      bias-disable: true
+      bias-high-impedance: true
+      drive-open-drain: true
+      input-enable: true
+      input-disable: true
+      input-schmitt-enable: true
+      input-schmitt-disable: true
+
+    required:
+      - pinmux
+
+required:
+  - compatible
+  - reg
+
+additionalProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/pinctrl/alif,ensemble-pinfunc.h>
+    #include <dt-bindings/interrupt-controller/arm-gic.h>
+
+    pinctrl@1a603000 {
+        compatible = "alif,ensemble-pinctrl";
+        reg = <0x1a603000 0x00001000>;
+
+       	uart0grp {
+            pinmux = <PIN_P1_4__UART0_RX_B 0x23>,
+                     <PIN_P1_5__UART0_TX_B 0x23>;
+       	};
+
+    };
