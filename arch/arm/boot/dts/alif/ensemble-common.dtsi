@@ -1,0 +1,998 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * Copyright (C) 2025 Alif Semiconductor
+ */
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+#include <dt-bindings/pinctrl/alif,ensemble-pinfunc.h>
+#include <dt-bindings/clock/alif,ensemble-clock.h>
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+	interrupt-parent = <&gic>;
+	#address-cells = <1>;
+	#size-cells = <1>;
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		cpu0: cpu@0 {
+			compatible = "arm,cortex-a32";
+			reg = <0>;
+			device_type = "cpu";
+			enable-method = "psci";
+			next-level-cache = <&L2_0>;
+		};
+
+		cpu1: cpu@1 {
+			compatible = "arm,cortex-a32";
+			reg = <1>;
+			device_type = "cpu";
+			enable-method = "psci";
+			next-level-cache = <&L2_0>;
+		};
+
+		L2_0: l2-cache {
+			compatible = "cache";
+			cache-level = <2>;
+			cache-unified;
+		};
+	};
+
+	memory@2000000 {
+		device_type = "memory";
+		/* 0x1000 @ 0x027DD000 reserved for IPC shared memory */
+		/* 0x20000 @ 0x027DE000 reserved for arm-tf */
+		/* 0x1000 @ 0x027FE000 reserved for MHU services */
+		reg = <0x02000000 0x7de000>,
+		      <0x20000000 0x4000000>;
+	};
+
+	psci {
+		compatible = "arm,psci-1.0";
+		method = "smc";
+	};
+
+	timer {
+		compatible = "arm,armv8-timer";
+		interrupts =	<GIC_PPI 13 (GIC_CPU_MASK_SIMPLE(2) |
+					 IRQ_TYPE_LEVEL_LOW)>,
+				<GIC_PPI 14 (GIC_CPU_MASK_SIMPLE(2) |
+					 IRQ_TYPE_LEVEL_LOW)>,
+				<GIC_PPI 11 (GIC_CPU_MASK_SIMPLE(2) |
+					 IRQ_TYPE_LEVEL_LOW)>,
+				<GIC_PPI 10 (GIC_CPU_MASK_SIMPLE(2) |
+					 IRQ_TYPE_LEVEL_LOW)>;
+		arm,cpu-registers-not-fw-configured;
+	};
+
+	hfxo: clock-38400000 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <38400000>;
+		clock-output-names = "hfxo";
+	};
+
+	pll_clk1: clock-800000000 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <800000000>;
+		clock-output-names = "pll_clk1";
+	};
+
+	pll_clk3: clock-480000000 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <480000000>;
+		clock-output-names = "pll_clk3";
+	};
+
+	ext_clk: clock-20000000 {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <20000000>;
+		clock-output-names = "ext_clk";
+	};
+
+	refclk: timer@1a220000 {
+		compatible = "arm,armv7-timer-mem";
+		reg = <0x1a220000 0x1000>;
+		clock-frequency = <100000000>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		frame@1a230000 {
+			frame-number = <0>;
+			interrupts = <GIC_SPI 2 (GIC_CPU_MASK_SIMPLE(2) | IRQ_TYPE_LEVEL_HIGH)>;
+			reg = <0x1a230000 0x1000>;
+		};
+	};
+
+	watchdog@1a300000 {
+		compatible = "arm,sbsa-gwdt";
+		reg = <0x1a300000 0x1000>,
+			<0x1a310000 0x1000>;
+		clocks = <&psclks ENSEMBLE_SYST_PCLK>;
+		clock-names = "syst_pclk";
+		interrupts = <GIC_SPI 32 IRQ_TYPE_LEVEL_HIGH>;
+		timeout-sec = <100>;
+	};
+
+	apb@1a600000 {
+		compatible = "simple-bus";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges = <0x1a600000 0x1a600000 0x00010000>;
+
+		pinmux: pinctrl@1a603000 {
+			compatible = "alif,ensemble-pinctrl";
+			reg = <0x1a603000 0x00001000>;
+		};
+	};
+
+	ensemble_reg: regulator@1a609000 {
+		compatible = "alif,ensemble-regulator";
+		reg = <0x1a609000 0x4>;
+		flexio_reg: ensemble_flexio {
+			regulator-name = "ensemble_flexio";
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <3300000>;
+			regulator-initial-mode = <0x4>;
+			regulator-always-on;
+		};
+	};
+
+	mbox_m55_hp_mhu0_tx: mailbox@1b000000 {
+		compatible = "arm,mhuv2-tx", "arm,primecell";
+		reg = <0x1b000000 0x1000>;
+		clocks = <&psclks ENSEMBLE_SYST_ACLK>;
+		clock-names = "apb_pclk";
+		interrupts = <GIC_SPI 11 IRQ_TYPE_LEVEL_HIGH>;
+		arm,mhuv2-protocols = <1 1>, <1 1>;
+		#mbox-cells = <2>;
+		status = "disabled";
+	};
+	mbox_m55_hp_mhu1_tx: mailbox@1b020000 {
+		compatible = "arm,mhuv2-tx", "arm,primecell";
+		reg = <0x1b020000 0x1000>;
+		clocks = <&psclks ENSEMBLE_SYST_ACLK>;
+		clock-names = "apb_pclk";
+		interrupts = <GIC_SPI 46 IRQ_TYPE_LEVEL_HIGH>;
+		arm,mhuv2-protocols = <1 1>, <1 1>;
+		#mbox-cells = <2>;
+		status = "disabled";
+	};
+	mbox_m55_hp_mhu0_rx: mailbox@1b010000 {
+		compatible = "arm,mhuv2-rx", "arm,primecell";
+		reg = <0x1b010000 0x1000>;
+		clocks = <&psclks ENSEMBLE_SYST_ACLK>;
+		clock-names = "apb_pclk";
+		interrupts = <GIC_SPI 12 IRQ_TYPE_LEVEL_HIGH>;
+		arm,mhuv2-protocols = <1 1>, <1 1>;
+		#mbox-cells = <2>;
+		status = "disabled";
+	};
+	mbox_m55_hp_mhu1_rx: mailbox@1b030000 {
+		compatible = "arm,mhuv2-rx", "arm,primecell";
+		reg = <0x1b030000 0x1000>;
+		clocks = <&psclks ENSEMBLE_SYST_ACLK>;
+		clock-names = "apb_pclk";
+		interrupts = <GIC_SPI 47 IRQ_TYPE_LEVEL_HIGH>;
+		arm,mhuv2-protocols = <1 1>, <1 1>;
+		#mbox-cells = <2>;
+		status = "disabled";
+	};
+
+	mbox_m55_he_mhu0_tx: mailbox@1b040000 {
+		compatible = "arm,mhuv2-tx", "arm,primecell";
+		reg = <0x1b040000 0x1000>;
+		clocks = <&psclks ENSEMBLE_SYST_ACLK>;
+		clock-names = "apb_pclk";
+		interrupts = <GIC_SPI 13 IRQ_TYPE_LEVEL_HIGH>;
+		arm,mhuv2-protocols = <1 1>, <1 1>;
+		#mbox-cells = <2>;
+		status = "disabled";
+	};
+	mbox_m55_he_mhu1_tx: mailbox@1b060000 {
+		compatible = "arm,mhuv2-tx", "arm,primecell";
+		reg = <0x1b060000 0x1000>;
+		clocks = <&psclks ENSEMBLE_SYST_ACLK>;
+		clock-names = "apb_pclk";
+		interrupts = <GIC_SPI 48 IRQ_TYPE_LEVEL_HIGH>;
+		arm,mhuv2-protocols = <1 1>, <1 1>;
+		#mbox-cells = <2>;
+		status = "disabled";
+	};
+	mbox_m55_he_mhu0_rx: mailbox@1b050000 {
+		compatible = "arm,mhuv2-rx", "arm,primecell";
+		reg = <0x1b050000 0x1000>;
+		clocks = <&psclks ENSEMBLE_SYST_ACLK>;
+		clock-names = "apb_pclk";
+		interrupts = <GIC_SPI 14 IRQ_TYPE_LEVEL_HIGH>;
+		arm,mhuv2-protocols = <1 1>, <1 1>;
+		#mbox-cells = <2>;
+		status = "disabled";
+	};
+	mbox_m55_he_mhu1_rx: mailbox@1b070000 {
+		compatible = "arm,mhuv2-rx", "arm,primecell";
+		reg = <0x1b070000 0x1000>;
+		clocks = <&psclks ENSEMBLE_SYST_ACLK>;
+		clock-names = "apb_pclk";
+		interrupts = <GIC_SPI 49 IRQ_TYPE_LEVEL_HIGH>;
+		arm,mhuv2-protocols = <1 1>, <1 1>;
+		#mbox-cells = <2>;
+		status = "disabled";
+	};
+	mbox_se_mhu0_tx: mailbox@1b800000 {
+		#mbox-cells = <2>;
+		compatible = "arm,mhuv2-tx", "arm,primecell";
+		reg = <0x1b800000 0x1000>;
+		clocks = <&psclks ENSEMBLE_SYST_ACLK>;
+		clock-names = "apb_pclk";
+		interrupts = <GIC_SPI 9 IRQ_TYPE_LEVEL_HIGH>;
+		arm,mhuv2-protocols = <1 1>, <1 1>;
+		status = "disabled";
+	};
+
+	mbox_se_mhu1_tx: mailbox@1b820000 {
+		compatible = "arm,mhuv2-tx", "arm,primecell";
+		reg = <0x1b820000 0x1000>;
+		clocks = <&psclks ENSEMBLE_SYST_ACLK>;
+		clock-names = "apb_pclk";
+		interrupts = <GIC_SPI 44 IRQ_TYPE_LEVEL_HIGH>;
+		arm,mhuv2-protocols = <1 1>, <1 1>;
+		#mbox-cells = <2>;
+		status = "disabled";
+	};
+	mbox_se_mhu0_rx: mailbox@1b810000 {
+		#mbox-cells = <2>;
+		compatible = "arm,mhuv2-rx", "arm,primecell";
+		reg = <0x1b810000 0x1000>;
+		clocks = <&psclks ENSEMBLE_SYST_ACLK>;
+		clock-names = "apb_pclk";
+		interrupts = <GIC_SPI 10 IRQ_TYPE_LEVEL_HIGH>;
+		arm,mhuv2-protocols = <1 1>, <1 1>;
+		status = "disabled";
+	};
+	mbox_se_mhu1_rx: mailbox@1b830000 {
+		compatible = "arm,mhuv2-rx", "arm,primecell";
+		reg = <0x1b830000 0x1000>;
+		clocks = <&psclks ENSEMBLE_SYST_ACLK>;
+		clock-names = "apb_pclk";
+		interrupts = <GIC_SPI 45 IRQ_TYPE_LEVEL_HIGH>;
+		arm,mhuv2-protocols = <1 1>, <1 1>;
+		#mbox-cells = <2>;
+		status = "disabled";
+	};
+
+	gic: interrupt-controller@1c000000 {
+		compatible = "arm,gic-400";
+		#interrupt-cells = <3>;
+		#address-cells = <0>;
+		interrupt-controller;
+		reg = <0x1c010000 0x1000>,
+		      <0x1c02f000 0x2000>,
+		      <0x1c04f000 0x1000>,
+		      <0x1c06f000 0x2000>;
+		interrupts = <1 9 0xf08>;
+	};
+
+	rtc: rtc@42000000 {
+		compatible = "snps,designware-rtc";
+		reg = <0x42000000 0x100>;
+		interrupts = <GIC_SPI 339 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&psclks ENSEMBLE_S32K_CLK>,
+			<&psclks ENSEMBLE_SYST_PCLK>;
+		clock-names = "timer", "pclk";
+	};
+
+	ahb@48100000 {
+		compatible = "simple-bus";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges = <0x0 0x48100000 0x00200000>;
+
+		eth0: ethernet@0 {
+			compatible = "snps,dwc-qos-ethernet-4.10";
+			reg = <0x0 0x2000>;
+			clock-names = "phy_ref_clk", "apb_pclk", "ptp_ref";
+			clocks = <&psclks ENSEMBLE_ETH_CLK>,
+				 <&psclks ENSEMBLE_ETH_CSR_CLK>,
+				 <&psclks ENSEMBLE_100M_CLK>;
+			interrupts = <GIC_SPI 137 IRQ_TYPE_LEVEL_HIGH>;
+			max-speed = <100>;
+			phy-mode = "rmii";
+			snps,force_thresh_dma_mode;
+			status = "disabled";
+		};
+
+		sdmmc: mmc@2000 {
+			compatible = "snps,dwcmshc-sdhci";
+			reg = <0x2000 0x1000>;
+			interrupts = <GIC_SPI 27 IRQ_TYPE_LEVEL_HIGH>,
+				     <GIC_SPI 28 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_SYST_HCLK>,
+				 <&psclks ENSEMBLE_100M_CLK>;
+			clock-names = "core", "bus";
+			bus-width = <4>;
+			max-frequency = <25000000>;
+			no-1-8-v;
+			status = "disabled";
+		};
+
+		spi0: spi@3000 {
+			compatible = "snps,dwc-ssi-1.01a";
+			reg = <0x3000 0x1000>;
+			num-cs = <1>;
+			interrupts = <GIC_SPI 126 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_SPI0_SS_IN_VAL_MST_CLK>;
+			clock-names = "ssi_clk" ;
+			reg-io-width = <4>;
+			status = "disabled";
+		};
+
+		spi1: spi@4000 {
+			compatible = "snps,dwc-ssi-1.01a";
+			reg = <0x4000 0x1000>;
+			num-cs = <1>;
+			interrupts = <GIC_SPI 127 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_SPI1_SS_IN_VAL_MST_CLK>;
+			clock-names = "ssi_clk" ;
+			reg-io-width = <4>;
+			status = "disabled";
+		};
+
+		spi2: spi@5000 {
+			compatible = "snps,dwc-ssi-1.01a";
+			reg = <0x5000 0x1000>;
+			num-cs = <1>;
+			interrupts = <GIC_SPI 128 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_SPI2_SS_IN_VAL_MST_CLK>;
+			clock-names = "ssi_clk" ;
+			reg-io-width = <4>;
+			status = "disabled";
+		};
+
+		spi3: spi@6000 {
+			compatible = "snps,dwc-ssi-1.01a";
+			reg = <0x6000 0x1000>;
+			interrupts = <GIC_SPI 129 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_SPI3_SS_IN_VAL_MST_CLK>;
+			clock-names = "ssi_clk" ;
+			num-cs = <1>;
+			reg-io-width = <4>;
+			spi-max-frequency= <1000000>;
+			status = "disabled";
+		};
+	};
+
+	apb@49000000 {
+		compatible = "simple-bus";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges = <0x0 0x49000000 0x00010000>;
+
+		gpio0: gpio@0 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0x0 0x1000>;
+			status = "disabled";
+
+			port1: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				reg = <0>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 168 IRQ_TYPE_LEVEL_HIGH>,
+					     <GIC_SPI 169 IRQ_TYPE_LEVEL_HIGH>,
+					     <GIC_SPI 170 IRQ_TYPE_LEVEL_HIGH>,
+					     <GIC_SPI 171 IRQ_TYPE_LEVEL_HIGH>,
+					     <GIC_SPI 172 IRQ_TYPE_LEVEL_HIGH>,
+					     <GIC_SPI 173 IRQ_TYPE_LEVEL_HIGH>,
+					     <GIC_SPI 174 IRQ_TYPE_LEVEL_HIGH>,
+					     <GIC_SPI 175 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+		gpio1: gpio@1000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0x1000 0x1000>;
+			status = "disabled";
+
+			port2: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				reg = <0>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 176 IRQ_TYPE_LEVEL_HIGH>,
+					     <GIC_SPI 177 IRQ_TYPE_LEVEL_HIGH>,
+					     <GIC_SPI 178 IRQ_TYPE_LEVEL_HIGH>,
+					     <GIC_SPI 179 IRQ_TYPE_LEVEL_HIGH>,
+					     <GIC_SPI 180 IRQ_TYPE_LEVEL_HIGH>,
+					     <GIC_SPI 181 IRQ_TYPE_LEVEL_HIGH>,
+					     <GIC_SPI 182 IRQ_TYPE_LEVEL_HIGH>,
+					     <GIC_SPI 183 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+		gpio2: gpio@2000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0x2000 0x1000>;
+			status = "disabled";
+
+			port3: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				reg = <0>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 184 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 185 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 186 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 187 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 188 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 189 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 190 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 191 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+		gpio3: gpio@3000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0x3000 0x1000>;
+			status = "disabled";
+
+			port4: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				reg = <0>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 192 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 193 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 194 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 195 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 196 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 197 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 198 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 199 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+		gpio4: gpio@4000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0x4000 0x1000>;
+			status = "disabled";
+
+			port5: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				reg = <0>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 200 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 201 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 202 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 203 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 204 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 205 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 206 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 207 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+		gpio5: gpio@5000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0x5000 0x1000>;
+			status = "disabled";
+
+			port6: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				reg = <0>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 208 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 209 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 210 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 211 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 212 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 213 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 214 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 215 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+		gpio6: gpio@6000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0x6000 0x1000>;
+			status = "disabled";
+
+			port7: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				reg = <0>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 216 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 217 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 218 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 219 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 220 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 221 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 222 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 223 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+		gpio7: gpio@7000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0x7000 0x1000>;
+			status = "disabled";
+
+			port8: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				reg = <0>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 224 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 225 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 226 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 227 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 228 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 229 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 230 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 231 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+		gpio8: gpio@8000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0x8000 0x1000>;
+			status = "disabled";
+
+			port9: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				reg = <0>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 232 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 233 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 234 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 235 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 236 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 237 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 238 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 239 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+		gpio9: gpio@9000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0x9000 0x1000>;
+			status = "disabled";
+
+			port10: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				reg = <0>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 240 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 241 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 242 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 243 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 244 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 245 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 246 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 247 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+		gpio10: gpio@a000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0xa000 0x1000>;
+			status = "disabled";
+
+			port11: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				reg = <0>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 248 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 249 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 250 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 251 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 252 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 253 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 254 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 255 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+		gpio11: gpio@b000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0xb000 0x1000>;
+			status = "disabled";
+
+			port12: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				reg = <0>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 256 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 257 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 258 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 259 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 260 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 261 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 262 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 263 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+		gpio12: gpio@c000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0xc000 0x1000>;
+			status = "disabled";
+
+			port13: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				reg = <0>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 264 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 265 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 266 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 267 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 268 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 269 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 270 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 271 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+		gpio13: gpio@d000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0xd000 0x1000>;
+			status = "disabled";
+
+			port14: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				reg = <0>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 272 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 273 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 274 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 275 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 276 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 277 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 278 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 279 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+		gpio14: gpio@e000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,dw-apb-gpio";
+			reg = <0xe000 0x1000>;
+			status = "disabled";
+
+			port15: gpio-port@0 {
+				compatible = "snps,dw-apb-gpio-port";
+				reg = <0>;
+				gpio-controller;
+				#gpio-cells = <2>;
+				snps,nr-gpios = <8>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupts = <GIC_SPI 280 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 281 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 282 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 283 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 284 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 285 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 286 IRQ_TYPE_LEVEL_HIGH>,
+						<GIC_SPI 287 IRQ_TYPE_LEVEL_HIGH>;
+			};
+		};
+
+	};
+
+	apb@49010000 {
+		compatible = "simple-bus";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges = <0x0 0x49010000 0x10000>;
+
+		i2c0: i2c@0 {
+			compatible = "snps,designware-i2c";
+			reg = <0x0 0x1000>;
+			interrupts = <GIC_SPI 121 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_SYST_PCLK>;
+			i2c-sda-hold-time-ns = <300>;
+			i2c-sda-falling-time-ns = <300>;
+			i2c-scl-falling-time-ns = <300>;
+			status = "disabled";
+		};
+
+		i2c1: i2c@1000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x1000 0x1000>;
+			interrupts = <GIC_SPI 122 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_SYST_PCLK>;
+			i2c-sda-hold-time-ns = <300>;
+			i2c-sda-falling-time-ns = <300>;
+			i2c-scl-falling-time-ns = <300>;
+			status = "disabled";
+		};
+
+		i2c2: i2c@2000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x2000 0x1000>;
+
+			interrupts = <GIC_SPI 123 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_SYST_PCLK>;
+			i2c-sda-hold-time-ns = <300>;
+			i2c-sda-falling-time-ns = <300>;
+			i2c-scl-falling-time-ns = <300>;
+			status = "disabled";
+		};
+
+		i2c3: i2c@3000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x3000 0x1000>;
+
+			interrupts = <GIC_SPI 124 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_SYST_PCLK>;
+			i2c-sda-hold-time-ns = <300>;
+			i2c-sda-falling-time-ns = <300>;
+			i2c-scl-falling-time-ns = <300>;
+			status = "disabled";
+		};
+
+		uart0: serial@8000 {
+			compatible = "alif,ensemble-dw-uart", "snps,dw-apb-uart";
+			reg = <0x8000 0x1000>;
+			interrupts = <GIC_SPI 113 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_UART0_CLK>;
+			reg-shift = <2>;
+			reg-io-width = <4>;
+			status = "disabled";
+		};
+
+		uart1: serial@9000 {
+			compatible = "alif,ensemble-dw-uart", "snps,dw-apb-uart";
+			reg = <0x9000 0x1000>;
+			interrupts = <GIC_SPI 114 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_UART1_CLK>;
+			reg-shift = <2>;
+			reg-io-width = <4>;
+			status = "disabled";
+		};
+
+		uart2: serial@a000 {
+			compatible = "alif,ensemble-dw-uart", "snps,dw-apb-uart";
+			reg = <0xa000 0x1000>;
+			interrupts = <GIC_SPI 115 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_UART2_CLK>;
+			reg-shift = <2>;
+			reg-io-width = <4>;
+			status = "disabled";
+		};
+
+		uart3: serial@b000 {
+			compatible = "alif,ensemble-dw-uart", "snps,dw-apb-uart";
+			reg = <0xb000 0x1000>;
+			interrupts = <GIC_SPI 116 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_UART3_CLK>;
+			reg-shift = <2>;
+			reg-io-width = <4>;
+			status = "disabled";
+		};
+
+		uart4: serial@c000 {
+			compatible = "alif,ensemble-dw-uart", "snps,dw-apb-uart";
+			reg = <0xc000 0x1000>;
+			interrupts = <GIC_SPI 117 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_UART4_CLK>;
+			reg-shift = <2>;
+			reg-io-width = <4>;
+			status = "disabled";
+		};
+
+		uart5: serial@d000 {
+			compatible = "alif,ensemble-dw-uart", "snps,dw-apb-uart";
+			reg = <0xd000 0x1000>;
+			interrupts = <GIC_SPI 118 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_UART5_CLK>;
+			reg-shift = <2>;
+			reg-io-width = <4>;
+			status = "disabled";
+		};
+
+		uart6: serial@e000 {
+			compatible = "alif,ensemble-dw-uart", "snps,dw-apb-uart";
+			reg = <0xe000 0x1000>;
+			interrupts = <GIC_SPI 119 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_UART6_CLK>;
+			reg-shift = <2>;
+			reg-io-width = <4>;
+			status = "disabled";
+		};
+
+		uart7: serial@f000 {
+			compatible = "alif,ensemble-dw-uart", "snps,dw-apb-uart";
+			reg = <0xf000 0x1000>;
+			interrupts = <GIC_SPI 120 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_UART7_CLK>;
+			reg-shift = <2>;
+			reg-io-width = <4>;
+			status = "disabled";
+		};
+
+	};
+
+	apb@49020000 {
+		compatible = "simple-bus";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges = <0x0 0x49020000 0x10000>;
+
+		psclks: clock-controller@f000 {
+			compatible = "alif,ensemble-ccps";
+			reg = <0xf000 0x1000>;
+			#clock-cells = <1>;
+			clocks = <&hfxo>, <&pll_clk1>, <&pll_clk3>;
+			clock-names = "hfxo", "pll_clk1", "pll_clk3";
+		};
+	};
+
+	apb@49030000 {
+		compatible = "simple-bus";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges = <0x0 0x49030000 0x10000>;
+
+		i3c0: i3c@4000 {
+			compatible = "snps,dw-i3c-master-1.00a";
+			reg = <0x4000 0x1000>;
+			#address-cells = <3>;
+			#size-cells = <0>;
+
+			interrupts = <GIC_SPI 125 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_I3C_CLK>;
+			clock-names = "core" ;
+			i2c-scl-hz = <100000>;
+/*			i3c-scl-hz = <2000000>;*/
+			status = "disabled";
+		};
+	};
+
+	apb@49040000 {
+		compatible = "simple-bus";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges = <0x0 0x49040000 0x000c0000>;
+
+		/* Ethos-U85 NPU - ARM Driver Stack */
+		npu@2000 {
+			compatible = "arm,ethos-u85";
+			reg = <0x2000 0x2000>;
+			interrupts = <GIC_SPI 355 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&psclks ENSEMBLE_SYST_ACLK>, <&psclks ENSEMBLE_SYST_PCLK>;
+			clock-names = "core", "apb";
+		};
+
+		dmac_bus_ns: dma-controller@60000 {
+			reg = <0x60000 0x1000>;
+			arm,primecell-periphid = <0x00041330>;
+			compatible = "arm,pl330", "arm,primecell";
+			interrupts =    <0 288 IRQ_TYPE_LEVEL_HIGH>,
+					<0 289 IRQ_TYPE_LEVEL_HIGH>,
+					<0 290 IRQ_TYPE_LEVEL_HIGH>,
+					<0 291 IRQ_TYPE_LEVEL_HIGH>,
+					<0 292 IRQ_TYPE_LEVEL_HIGH>,
+					<0 293 IRQ_TYPE_LEVEL_HIGH>,
+					<0 294 IRQ_TYPE_LEVEL_HIGH>,
+					<0 295 IRQ_TYPE_LEVEL_HIGH>,
+					<0 296 IRQ_TYPE_LEVEL_HIGH>,
+					<0 297 IRQ_TYPE_LEVEL_HIGH>,
+					<0 298 IRQ_TYPE_LEVEL_HIGH>,
+					<0 299 IRQ_TYPE_LEVEL_HIGH>,
+					<0 300 IRQ_TYPE_LEVEL_HIGH>,
+					<0 301 IRQ_TYPE_LEVEL_HIGH>,
+					<0 302 IRQ_TYPE_LEVEL_HIGH>,
+					<0 303 IRQ_TYPE_LEVEL_HIGH>,
+					<0 304 IRQ_TYPE_LEVEL_HIGH>,
+					<0 305 IRQ_TYPE_LEVEL_HIGH>,
+					<0 306 IRQ_TYPE_LEVEL_HIGH>,
+					<0 307 IRQ_TYPE_LEVEL_HIGH>,
+					<0 308 IRQ_TYPE_LEVEL_HIGH>,
+					<0 309 IRQ_TYPE_LEVEL_HIGH>,
+					<0 310 IRQ_TYPE_LEVEL_HIGH>,
+					<0 311 IRQ_TYPE_LEVEL_HIGH>,
+					<0 312 IRQ_TYPE_LEVEL_HIGH>,
+					<0 313 IRQ_TYPE_LEVEL_HIGH>,
+					<0 314 IRQ_TYPE_LEVEL_HIGH>,
+					<0 315 IRQ_TYPE_LEVEL_HIGH>,
+					<0 316 IRQ_TYPE_LEVEL_HIGH>,
+					<0 317 IRQ_TYPE_LEVEL_HIGH>,
+					<0 318 IRQ_TYPE_LEVEL_HIGH>,
+					<0 319 IRQ_TYPE_LEVEL_HIGH>,
+					<0 320 IRQ_TYPE_LEVEL_HIGH>;
+			#dma-cells = <1>;
+			#dma-channels = <8>;
+			#dma-requests = <32>;
+			dma-channel-mask = <0x000fffff>;
+			clocks = <&psclks ENSEMBLE_DMA_ENA_CLK>;
+			clock-names = "apb_pclk";
+		};
+	};
+};
