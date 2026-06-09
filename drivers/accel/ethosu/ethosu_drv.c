@@ -9,6 +9,7 @@
 #include <linux/module.h>
 #include <linux/platform_device.h>
 #include <linux/pm_runtime.h>
+#include <linux/property.h>
 
 #include <drm/drm_drv.h>
 #include <drm/drm_ioctl.h>
@@ -21,6 +22,34 @@
 #include "ethosu_device.h"
 #include "ethosu_gem.h"
 #include "ethosu_job.h"
+
+struct ethosu_plat_data {
+	u32 sram_axi_cfg;
+	u32 ext_axi_cfg;
+	u32 mem_attr[4];
+};
+
+#define U65_DRAM_AXI_LIMIT_CFG	0x1f3f0002
+#define U65_SRAM_AXI_LIMIT_CFG	0x1f3f00b0
+#define U85_AXI_EXT_CFG		0x00021f3f
+#define U85_AXI_SRAM_CFG	0x00021f3f
+#define U85_MEM_ATTR0_CFG	0x00000000
+#define U85_MEM_ATTR2_CFG	0x000000b7
+
+static const struct ethosu_plat_data default_u65_data = {
+	.sram_axi_cfg = U65_SRAM_AXI_LIMIT_CFG,
+	.ext_axi_cfg = U65_DRAM_AXI_LIMIT_CFG,
+};
+
+static const struct ethosu_plat_data default_u85_data = {
+	.sram_axi_cfg = U85_AXI_SRAM_CFG,
+	.ext_axi_cfg = U85_AXI_EXT_CFG,
+	.mem_attr = {
+		U85_MEM_ATTR0_CFG,
+		0,
+		U85_MEM_ATTR2_CFG,
+	},
+};
 
 static int ethosu_ioctl_dev_query(struct drm_device *ddev, void *data,
 				  struct drm_file *file)
@@ -202,13 +231,6 @@ static const struct drm_driver ethosu_drm_driver = {
 	.gem_create_object = ethosu_gem_create_object,
 };
 
-#define U65_DRAM_AXI_LIMIT_CFG	0x1f3f0002
-#define U65_SRAM_AXI_LIMIT_CFG	0x1f3f00b0
-#define U85_AXI_EXT_CFG		0x00021f3f
-#define U85_AXI_SRAM_CFG	0x00021f3f
-#define U85_MEM_ATTR0_CFG	0x00000000
-#define U85_MEM_ATTR2_CFG	0x000000b7
-
 static int ethosu_reset(struct ethosu_device *ethosudev)
 {
 	int ret;
@@ -232,13 +254,13 @@ static int ethosu_reset(struct ethosu_device *ethosudev)
 	 */
 	writel_relaxed(0x0000aa8a, ethosudev->regs + NPU_REG_REGIONCFG);
 	if (ethosu_is_u65(ethosudev)) {
-		writel_relaxed(U65_SRAM_AXI_LIMIT_CFG, ethosudev->regs + NPU_REG_AXILIMIT0);
-		writel_relaxed(U65_DRAM_AXI_LIMIT_CFG, ethosudev->regs + NPU_REG_AXILIMIT2);
+		writel_relaxed(ethosudev->platdata->sram_axi_cfg, ethosudev->regs + NPU_REG_AXILIMIT0);
+		writel_relaxed(ethosudev->platdata->ext_axi_cfg, ethosudev->regs + NPU_REG_AXILIMIT2);
 	} else {
-		writel_relaxed(U85_AXI_SRAM_CFG, ethosudev->regs + NPU_REG_AXI_SRAM);
-		writel_relaxed(U85_AXI_EXT_CFG, ethosudev->regs + NPU_REG_AXI_EXT);
-		writel_relaxed(U85_MEM_ATTR0_CFG, ethosudev->regs + NPU_REG_MEM_ATTR0);	// SRAM
-		writel_relaxed(U85_MEM_ATTR2_CFG, ethosudev->regs + NPU_REG_MEM_ATTR2);	// DRAM
+		writel_relaxed(ethosudev->platdata->sram_axi_cfg, ethosudev->regs + NPU_REG_AXI_SRAM);
+		writel_relaxed(ethosudev->platdata->ext_axi_cfg, ethosudev->regs + NPU_REG_AXI_EXT);
+		writel_relaxed(ethosudev->platdata->mem_attr[0], ethosudev->regs + NPU_REG_MEM_ATTR0);	// SRAM
+		writel_relaxed(ethosudev->platdata->mem_attr[2], ethosudev->regs + NPU_REG_MEM_ATTR2);	// DRAM
 	}
 
 	if (ethosudev->sram)
@@ -338,6 +360,7 @@ static int ethosu_probe(struct platform_device *pdev)
 	if (IS_ERR(ethosudev))
 		return -ENOMEM;
 	platform_set_drvdata(pdev, ethosudev);
+	ethosudev->platdata = device_get_match_data(&pdev->dev);
 
 	dma_set_mask_and_coherent(&pdev->dev, DMA_BIT_MASK(40));
 
@@ -375,8 +398,8 @@ static void ethosu_remove(struct platform_device *pdev)
 }
 
 static const struct of_device_id dt_match[] = {
-	{ .compatible = "arm,ethos-u65" },
-	{ .compatible = "arm,ethos-u85" },
+	{ .compatible = "arm,ethos-u65", .data = &default_u65_data, },
+	{ .compatible = "arm,ethos-u85", .data = &default_u85_data, },
 	{}
 };
 MODULE_DEVICE_TABLE(of, dt_match);

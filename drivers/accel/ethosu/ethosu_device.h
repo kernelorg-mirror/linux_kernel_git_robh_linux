@@ -15,6 +15,7 @@
 
 struct clk;
 struct gen_pool;
+struct ethosu_plat_data;
 
 #define NPU_REG_ID		0x0000
 #define NPU_REG_STATUS		0x0004
@@ -158,6 +159,8 @@ enum ethosu_cmds {
 struct ethosu_device {
 	/** @base: Base drm_device. */
 	struct drm_device base;
+
+	const struct ethosu_plat_data *platdata;
 
 	/** @iomem: CPU mapping of the registers. */
 	void __iomem *regs;
