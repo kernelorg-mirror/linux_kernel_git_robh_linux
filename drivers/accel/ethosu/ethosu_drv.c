@@ -33,7 +33,7 @@ struct ethosu_plat_data {
 #define U65_SRAM_AXI_LIMIT_CFG	0x1f3f00b0
 #define U85_AXI_EXT_CFG		0x00021f3f
 #define U85_AXI_SRAM_CFG	0x00021f3f
-#define U85_MEM_ATTR0_CFG	0x00000000
+#define U85_MEM_ATTR0_CFG	0x00000004
 #define U85_MEM_ATTR2_CFG	0x000000b7
 
 static const struct ethosu_plat_data default_u65_data = {
