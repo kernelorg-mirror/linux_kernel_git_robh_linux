@@ -16,7 +16,7 @@
 
 	chosen {
 		stdout-path = "serial0:115200n8";
-		bootargs = "console=ttyS0,115200n8 debug root=/dev/mmcblk0p2 rootwait rw";
+		bootargs = "console=ttyS0,115200n8 debug root=/dev/mmcblk0p2 rootwait rw cma=12M";
 	};
 
 	reg_3p3v: regulator-3v3 {
