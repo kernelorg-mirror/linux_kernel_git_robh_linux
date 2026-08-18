@@ -63,21 +63,16 @@ static unsigned long ensemble_cpu_clk_recalc_rate(struct clk_hw *hw,
 	return parent_rate / div;
 }
 
-static long ensemble_cpu_clk_round_rate(struct clk_hw *hw,
-					unsigned long rate,
-					unsigned long *parent_rate)
+static int ensemble_cpu_clk_determine_rate(struct clk_hw *hw,
+					   struct clk_rate_request *req)
 {
-	unsigned long div;
-
-	if (rate == 0)
-		return *parent_rate;
-
-	if (rate == 0)
-		div = 1;
+	if (req->rate == 0)
+		req->rate = req->best_parent_rate;
 	else
-		div = DIV_ROUND_CLOSEST(*parent_rate, rate);
+		req->rate = req->best_parent_rate /
+			DIV_ROUND_CLOSEST(req->best_parent_rate, req->rate);
 
-	return *parent_rate / div;
+	return 0;
 }
 
 static int ensemble_cpu_clk_hw_set_rate(struct clk_hw *hw,
@@ -110,7 +105,7 @@ static int ensemble_cpu_clk_hw_set_rate(struct clk_hw *hw,
 
 static const struct clk_ops ensemble_cpu_clk_ops = {
 	.recalc_rate = ensemble_cpu_clk_recalc_rate,
-	.round_rate = ensemble_cpu_clk_round_rate,
+	.determine_rate = ensemble_cpu_clk_determine_rate,
 	.set_rate = ensemble_cpu_clk_hw_set_rate,
 };
 
